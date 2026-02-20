@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email.matches("(?i)^nxthecuttingwala2026@gmail\\.com$");
+    }
+
+    match /Users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Admin actions can upsert customer user docs while updating queue state.
+      allow create: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow update: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow delete: if false;
+    }
+
+    match /Bookings/{bookingId} {
+      allow read: if isSignedIn();
+      // Client app recalculates queue numbers in realtime after each booking update.
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    match /Queue/{queueId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    match /SalonStatus/{statusId} {
+      // Public read allows login page to show open/closed and available slots.
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /Services/{serviceId} {
+      // Public read allows login page and booking form initialization.
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
